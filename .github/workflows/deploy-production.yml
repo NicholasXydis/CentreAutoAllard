@@ -80,7 +80,8 @@ jobs:
         id: deploy
         run: |
           set -euo pipefail
-          ssh -i ~/.ssh/centre_auto_allard_deploy \
+          status=0
+          output="$(ssh -i ~/.ssh/centre_auto_allard_deploy \
             -o StrictHostKeyChecking=yes \
             -o UserKnownHostsFile=~/.ssh/known_hosts \
             -o HostKeyAlias=production-vps \
@@ -104,7 +105,14 @@ jobs:
             printf 'deployed_at_utc=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
             printf 'deployed_by=github-actions\n'
           } > deploy/current-release.txt
+          running="$(docker compose ps --format '{{.Image}}')"
+          test "$(printf '%s\n' "${running}" | grep -c ":${DEPLOY_SHA}\$")" -eq 1
+          echo "DEPLOY_COMPLETE ${DEPLOY_SHA}"
           REMOTE
+          )" || status=$?
+          printf '%s\n' "${output}"
+          test "${status}" -eq 0
+          grep -qx "DEPLOY_COMPLETE ${DEPLOY_SHA}" <<< "${output}"
 
       - name: Smoke test production
         run: |
