@@ -12,6 +12,11 @@ on:
         description: Commit SHA to deploy
         required: true
         type: string
+      rollback_drill:
+        description: After deploying, roll back to the previous release to prove rollback works
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -58,20 +63,32 @@ jobs:
       - name: Configure SSH
         env:
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_SSH_HOST_KEY: ${{ secrets.VPS_SSH_HOST_KEY }}
         run: |
           set -euo pipefail
+          if [ -z "${VPS_SSH_HOST_KEY}" ]; then
+            echo "VPS_SSH_HOST_KEY secret is not set: add the server's pinned host key line as a repository secret." >&2
+            exit 1
+          fi
           install -m 700 -d ~/.ssh
           printf '%s\n' "${VPS_SSH_KEY}" > ~/.ssh/centre_auto_allard_deploy
           chmod 600 ~/.ssh/centre_auto_allard_deploy
-          ssh-keyscan -H "${VPS_HOST}" >> ~/.ssh/known_hosts
+          printf '%s\n' "${VPS_SSH_HOST_KEY}" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
 
       - name: Deploy over SSH
+        id: deploy
         run: |
           set -euo pipefail
-          ssh -i ~/.ssh/centre_auto_allard_deploy "${VPS_USER}@${VPS_HOST}" "DEPLOY_SHA='${DEPLOY_SHA}' VPS_APP_PATH='${VPS_APP_PATH}' bash -s" <<'REMOTE'
+          ssh -i ~/.ssh/centre_auto_allard_deploy \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile=~/.ssh/known_hosts \
+            -o HostKeyAlias=production-vps \
+            "${VPS_USER}@${VPS_HOST}" "DEPLOY_SHA='${DEPLOY_SHA}' VPS_APP_PATH='${VPS_APP_PATH}' bash -s" <<'REMOTE'
           set -euo pipefail
           cd "${VPS_APP_PATH}"
           test -f .env
+          if [ -f deploy/current-release.txt ]; then cp deploy/current-release.txt deploy/previous-release.txt; fi
           cp .env .env.previous
           chmod 600 .env.previous
           sed -i "s#^CENTRE_AUTO_ALLARD_IMAGE=.*#CENTRE_AUTO_ALLARD_IMAGE=ghcr.io/nicholasxydis/centre-auto-allard:${DEPLOY_SHA}#" .env
@@ -97,3 +114,38 @@ jobs:
           not_found_status="$(curl --silent --show-error --location --output /tmp/not-found.html --write-out '%{http_code}' https://centredautoallard.ca/missing-route/)"
           test "${not_found_status}" = "404"
           grep -F 'Aller au contenu' /tmp/not-found.html
+
+      - name: Rollback drill
+        if: github.event_name == 'workflow_dispatch' && inputs.rollback_drill
+        run: |
+          echo "Rollback drill requested: failing on purpose so the rollback steps run." >&2
+          exit 1
+
+      - name: Roll back to the previous release
+        id: rollback
+        if: failure() && steps.deploy.outcome == 'success'
+        run: |
+          set -euo pipefail
+          ssh -i ~/.ssh/centre_auto_allard_deploy \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile=~/.ssh/known_hosts \
+            -o HostKeyAlias=production-vps \
+            "${VPS_USER}@${VPS_HOST}" "VPS_APP_PATH='${VPS_APP_PATH}' bash -s" <<'REMOTE'
+          set -euo pipefail
+          cd "${VPS_APP_PATH}"
+          test -f .env.previous
+          cp .env .env.failed
+          cp .env.previous .env
+          chmod 600 .env .env.failed
+          docker compose up -d
+          docker compose ps
+          if [ -f deploy/previous-release.txt ]; then cp deploy/previous-release.txt deploy/current-release.txt; fi
+          printf 'rolled_back_at_utc=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> deploy/current-release.txt
+          REMOTE
+
+      - name: Smoke test after rollback
+        if: failure() && steps.rollback.outcome == 'success'
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location https://centredautoallard.ca/health | grep -F 'ok'
+          curl --fail --silent --show-error --location https://centredautoallard.ca/fr/ | grep -F "Centre D'Auto Allard"
