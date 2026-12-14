@@ -45,7 +45,7 @@ A fast, accessible, bilingual website for a family-owned Montreal automotive ser
 
 Centre D'Auto Allard is the production website for a family-owned automotive service centre in Montreal. It gives French and English speaking customers a clear, mobile-first way to explore services, call the garage, get directions, and find current business hours.
 
-The site is statically generated with Next.js and served by Cloudflare Pages from its global edge network. GitHub Actions validates every change and CodeQL scans the source and workflows. Cloudflare Pages builds every push to `main` for production and gives every other branch its own preview deployment.
+The site is statically generated with Next.js and served by Cloudflare Pages from its global edge network. GitHub Actions validates every change and CodeQL scans the source and workflows. Cloudflare Pages builds and deploys every push to `main`.
 
 ## Quality Highlights
 
@@ -145,7 +145,7 @@ Cloudflare Pages deploys through its GitHub integration. It runs `npm run build:
 - Static output keeps the runtime surface small: no app server, database, authentication, or private API.
 - Cloudflare Pages serves the site from its edge network, so there is no origin server to patch or monitor.
 - Security headers and the root redirect live in version-controlled `public/_headers` and `public/_redirects` files, checked by unit tests.
-- Every deployment is tied to its commit, and every branch gets its own preview URL before it reaches production.
+- Every deployment is tied to its commit and stays available for one-click rollback.
 - UptimeRobot checks production availability every five minutes.
 
 ## Quality Gates
