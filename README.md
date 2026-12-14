@@ -171,14 +171,6 @@ Any required gate failure blocks the release.
 
 ## Quality Gates
 
-### SSL Labs
-
-<div align="center">
-  <img src="docs/screenshots/ssl-report.png" alt="SSL Labs A+ report for centredautoallard.ca" width="100%">
-</div>
-
-**TLS configuration:** A+ across all assessed Cloudflare edge endpoints.
-
 ### Lighthouse
 
 <div align="center">
