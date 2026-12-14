@@ -29,7 +29,7 @@ In scope:
 - Content Security Policy or security-header bypasses
 - sensitive information or credential exposure
 - vulnerable production dependencies
-- Docker, Nginx, GitHub Actions, or deployment misconfiguration
+- Cloudflare Pages, GitHub Actions, or deployment misconfiguration
 - issues affecting the integrity or availability of the production website
 
 Out of scope:

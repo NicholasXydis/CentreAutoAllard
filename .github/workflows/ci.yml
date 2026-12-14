@@ -69,14 +69,3 @@ jobs:
             test-results/
           if-no-files-found: ignore
           retention-days: 14
-
-  compose-validation:
-    name: Compose Validation
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-
-      - name: Validate Compose
-        run: docker compose --env-file .env.example config --quiet
